@@ -1,3 +1,4 @@
+version: 2
 project_name: mdsplit
 before:
   hooks:
@@ -7,7 +8,6 @@ builds:
   - id: mdsplit
     main: ./cmd/mdsplit
     binary: mdsplit
-    gobinary: go
     env:
       - CGO_ENABLED=0
     goos:
@@ -36,15 +36,16 @@ builds:
       - -trimpath
 archives:
   - id: release-archives
-    builds:
+    ids:
       - mdsplit
-    format: tar.gz
+    formats: [tar.gz]
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
     files:
       - README.md
-    name_template: '{{ .ProjectName }}_{{ .Version }}_{{- if eq .Os "darwin" }}macOS{{ else if eq .Os "linux" }}Linux{{ else if eq .Os "windows" }}Windows{{ else }}{{ title .Os }}{{ end }}_{{- if eq .Arch "386" }}i386{{ else if eq .Arch "amd64" }}x86_64{{ else }}{{ .Arch }}{{ end }}{{- with .Arm }}v{{ . }}{{ end }}'
+    # These are the exact lowercase Go platform names used by the overlay.
+    name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
 checksum:
   name_template: '{{ .ProjectName }}_checksums.txt'
 nfpms:
