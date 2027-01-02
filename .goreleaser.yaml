@@ -44,6 +44,7 @@ archives:
         formats: [zip]
     files:
       - README.md
+      - LICENSE
     # These are the exact lowercase Go platform names used by the overlay.
     name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}'
 checksum:
@@ -64,6 +65,9 @@ nfpms:
       - src: README.md
         dst: /usr/share/doc/mdsplit/README.md
         type: doc
+      - src: LICENSE
+        dst: /usr/share/doc/mdsplit/LICENSE
+        type: doc
 changelog:
   use: github
   sort: asc
@@ -76,7 +80,7 @@ release:
   github:
     owner: arran4
     name: mdsplit
-  draft: false
+  draft: true
   prerelease: auto
   footer: |
     ### mdsplit binaries

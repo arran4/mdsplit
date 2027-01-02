@@ -1,0 +1,34 @@
+Producer for the existing Gentoo binary package; release artifacts are supplied by GoReleaser.
+-- config.json --
+{
+  "description": "Split large Markdown files into smaller slides for easier viewing",
+  "homepage": "https://github.com/arran4/mdsplit",
+  "license": "MIT",
+  "gentoo-metadata": {
+    "maintainers": [
+      {
+        "type": "person",
+        "email": "gentoo@arran4.com",
+        "name": "Arran Ubels"
+      }
+    ]
+  },
+  "targets": {
+    "ebuild-binary": {
+      "category": "app-text",
+      "id": "mdsplit-bin",
+      "binary": "mdsplit",
+      "bindir": "/opt/bin",
+      "restrict": "mirror strip test",
+      "dodoc": [
+        "README.md"
+      ],
+      "arm-variant": "ignore",
+      "keywords": [
+        "~amd64",
+        "~arm64",
+        "~x86"
+      ]
+    }
+  }
+}

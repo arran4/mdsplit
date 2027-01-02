@@ -74,7 +74,23 @@ jobs:
           archive=$(find . -maxdepth 1 -type f -name 'mdsplit_*_linux_amd64.tar.gz' -print -quit)
           tar -xzf "$archive" -C "$tmp"
           test -s "$tmp/README.md"
+          test -s "$tmp/LICENSE"
           "$tmp/mdsplit" --help
+
+      - name: Generate read-only Gentoo candidate from exact historical release
+        uses: arran4/pull-packager@v0.1.20
+        with:
+          mode: release
+          tag: v0.0.7
+          output: package-candidate
+      - name: Verify generated package and index
+        run: bash scripts/verify-gentoo-candidate.sh package-candidate v0.0.7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gentoo-package-candidate
+          path: package-candidate/
+          if-no-files-found: error
+          retention-days: 1
 
   goreleaser:
     name: Release
@@ -102,6 +118,18 @@ jobs:
           distribution: goreleaser
           version: v2.20.7
           args: check
+      - name: Require a new valid release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$TAG")
+          [[ "$status" == 404 ]] || { echo "Cannot establish a new release (HTTP $status); inspect existing release manually" >&2; exit 1; }
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v7
         with:
@@ -111,3 +139,28 @@ jobs:
           args: release --clean --skip=announce
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Attach stable Gentoo package definitions
+        if: ${{ !contains(github.ref_name, '-') }}
+        uses: arran4/pull-packager@v0.1.20
+        with:
+          mode: release
+          tag: ${{ github.ref_name }}
+          output: package-candidate
+          upload: 'true'
+      - name: Verify indexed draft and publish existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            bash scripts/verify-gentoo-candidate.sh package-candidate "$TAG"
+            tmp=$(mktemp -d)
+            trap 'rm -rf "$tmp"' EXIT
+            gh release download "$TAG" --pattern pull-packager-index.json --pattern '*.ebuild' --pattern '*.ebuild.metadata.xml' --dir "$tmp"
+            bash scripts/verify-gentoo-candidate.sh "$tmp" "$TAG"
+            cmp package-candidate/pull-packager-index.json "$tmp/pull-packager-index.json"
+            gh release edit "$TAG" --draft=false
+          else
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+          fi
